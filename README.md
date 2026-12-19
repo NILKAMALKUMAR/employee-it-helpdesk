@@ -4,7 +4,7 @@ A Python capstone that uses Groq and LangGraph to route employee requests to a k
 
 ## Run on Windows
 
-Open PowerShell in the project folder. Python 3.11 or later is recommended.
+Open PowerShell in the project folder. Use Python 3.11 or later. The Streamlit version was developed on Python 3.13.
 
 ```powershell
 python -m venv .venv
@@ -14,13 +14,39 @@ python -m venv .venv
 
 The offline demo runs a scripted conversation through the same LangGraph workflow and tools. On a new demo database the printer request creates ticket #124. On later runs the demo reuses the saved ticket. To demonstrate a fresh creation again, choose a new filename with `--db`.
 
-For live chat, create a key in the [Groq console](https://console.groq.com/keys). Open the local `.env` file and set `GROQ_API_KEY=your_actual_key`. Keep this file private. The default model is `openai/gpt-oss-20b` and can be changed with `GROQ_MODEL`. The model must support [Groq local tool calling](https://console.groq.com/docs/tool-use/local-tool-calling).
+For live chat, create a key in the [Groq console](https://console.groq.com/keys). Set the key in local Streamlit Secrets as shown below. The CLI also accepts `GROQ_API_KEY` from the environment. The default model is `openai/gpt-oss-20b` and can be changed with `GROQ_MODEL`. The model must support [Groq local tool calling](https://console.groq.com/docs/tool-use/local-tool-calling).
 
 ```powershell
 .\.venv\Scripts\python.exe helpdesk.py --trace
 ```
 
 Type `/exit` to quit. Use `confirm` or `cancel` when a draft is pending. On macOS or Linux, use `python3 -m venv .venv` and replace `.\.venv\Scripts\python.exe` with `./.venv/bin/python` in the commands above.
+
+## Run the Streamlit app locally
+
+Install the dependencies above. Add your Groq key to the local file `.streamlit/secrets.toml`, which is excluded by `.gitignore`. Leave the submission's `.env` template blank.
+
+```toml
+GROQ_API_KEY = "your_actual_key"
+GROQ_MODEL = "openai/gpt-oss-20b"
+```
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run streamlit_app.py
+```
+
+Use the sidebar to show the workflow trace. The browser chat follows the same LangGraph routes as the CLI. A ticket draft displays **Confirm ticket** and **Cancel draft** buttons. Each browser session gets its own conversation and temporary SQLite store, seeded with fictional ticket #123. Reloading into a new session or restarting the app resets the web demo data.
+
+**Streamlit live verification.** Knowledge search returned KB-101, lookup found ticket #123 Open, and the Confirm ticket button saved ticket #124 after showing a preview. A follow-up lookup found #124 Open. A separate browser session started with only its own seeded ticket #123.
+
+## Deploy privately on Streamlit Community Cloud
+
+1. Create a **private** GitHub repository. Upload `streamlit_app.py`, `helpdesk.py`, `requirements.txt`, `.gitignore`, and `README.md` at its root. Include `demo/` if you want the README's PowerPoint link to work in GitHub. The local secrets file stays on your computer.
+2. Sign in on [Streamlit Community Cloud](https://share.streamlit.io/) and connect GitHub. Grant access to this private repository.
+3. Choose **Create app**, select the private repository and branch, and enter `streamlit_app.py` as the main file. In **Advanced settings**, select Python 3.13 and enter the same two TOML settings shown above in **Secrets**. Enter the real key directly in the Secrets field.
+4. Deploy, then open **App settings** and verify the app is **Private**. Use **Share** to grant access to your evaluator, if needed. Try the three live prompts in the deck's speaker notes to verify the hosted instance.
+
+[Community Cloud deployment](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) · [Managing secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management) · [Sharing a private app](https://docs.streamlit.io/deploy/streamlit-community-cloud/share-your-app)
 
 ## Workflow
 

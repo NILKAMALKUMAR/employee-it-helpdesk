@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import sqlite3
+import tomllib
 from contextlib import closing
 from pathlib import Path
 
@@ -226,8 +227,9 @@ def build_graph(database: Path, decide):
     return graph.compile(checkpointer=InMemorySaver())
 
 
-def live_decider(tools):
-    model = ChatGroq(model=os.getenv("GROQ_MODEL") or "openai/gpt-oss-20b",
+def live_decider(tools, *, api_key=None, model_name=None):
+    model = ChatGroq(model=model_name or os.getenv("GROQ_MODEL") or "openai/gpt-oss-20b",
+                     api_key=api_key,
                      temperature=0, timeout=25, max_retries=1)
     bound_model = model.bind_tools(tools, parallel_tool_calls=False)
 
@@ -300,7 +302,17 @@ def main():
     args = parser.parse_args()
     load_dotenv(ROOT / ".env")
     if not args.demo and not os.getenv("GROQ_API_KEY", "").strip():
-        parser.exit(2, "Set GROQ_API_KEY in .env or run with --demo.\n")
+        local_secrets = ROOT / ".streamlit" / "secrets.toml"
+        if local_secrets.is_file():
+            try:
+                with local_secrets.open("rb") as config_file:
+                    key = tomllib.load(config_file).get("GROQ_API_KEY", "")
+            except (OSError, tomllib.TOMLDecodeError):
+                parser.exit(2, "Could not load .streamlit/secrets.toml.\n")
+            if isinstance(key, str) and key.strip():
+                os.environ["GROQ_API_KEY"] = key.strip()
+        if not os.getenv("GROQ_API_KEY", "").strip():
+            parser.exit(2, "Set GROQ_API_KEY in Streamlit Secrets or run with --demo.\n")
     database = args.db or ROOT / ("demo.sqlite3" if args.demo else "helpdesk.sqlite3")
     try:
         graph = build_graph(database, demo_decider if args.demo else live_decider)
